@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Update Username</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Firebase v8 -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+      <a class="navbar-brand" href="index.html">← Back to Attendance</a>
+    </div>
+  </nav>
+
+  <div class="container mt-5">
+    <h3 class="text-center mb-4">Registered UIDs & Usernames</h3>
+
+    <!-- UID Table -->
+    <div class="table-responsive mb-5">
+      <table class="table table-bordered text-center">
+        <thead class="table-dark">
+          <tr>
+            <th>UID</th>
+            <th>Username</th>
+          </tr>
+        </thead>
+        <tbody id="uidTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Edit Username Section -->
+    <div class="text-center">
+      <h5>Edit Username</h5>
+      <input type="text" id="editUid" class="form-control w-50 d-inline-block mb-2" placeholder="Enter UID">
+      <input type="text" id="editUsername" class="form-control w-50 d-inline-block mb-2" placeholder="Enter New Username">
+      <br>
+      <button class="btn btn-success" onclick="updateUsername()">Save Changes</button>
+    </div>
+  </div>
+
+  <script>
+    // Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyB_lRGlM1IW0_-auARgYcLMX0JY_qKzX8k",
+      authDomain: "attendance-monitoring-c02b6.firebaseapp.com",
+      databaseURL: "https://attendance-monitoring-c02b6-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "attendance-monitoring-c02b6",
+      storageBucket: "attendance-monitoring-c02b6.appspot.com",
+      messagingSenderId: "245999922353",
+      appId: "1:245999922353:web:c2592ad11612565413c690"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Load all UIDs from Attendance
+    function loadUIDs() {
+      const tableBody = document.getElementById("uidTableBody");
+      tableBody.innerHTML = "";
+
+      const uidSet = new Set();
+
+      db.ref('Attendance').once('value').then(snapshot => {
+        snapshot.forEach(dateSnap => {
+          dateSnap.forEach(uidSnap => {
+            uidSet.add(uidSnap.key);
+          });
+        });
+
+        uidSet.forEach(uid => {
+          db.ref('Usernames/' + uid).once('value', snap => {
+            const username = snap.exists() ? snap.val() : 'N/A';
+            const row = document.createElement('tr');
+            row.innerHTML = `
+              <td>${uid}</td>
+              <td>${username}</td>
+            `;
+            tableBody.appendChild(row);
+          });
+        });
+      });
+    }
+
+    // Update Username function with validation
+    function updateUsername() {
+      const uidField = document.getElementById('editUid');
+      const usernameField = document.getElementById('editUsername');
+
+      const uid = uidField.value.trim().toUpperCase();
+      const newUsername = usernameField.value.trim();
+
+      if (!uid) {
+        alert("⚠️ Please enter a UID first.");
+        uidField.focus();
+        return;
+      }
+
+      if (!newUsername) {
+        alert("⚠️ Please enter a new username.");
+        usernameField.focus();
+        return;
+      }
+
+      // Check if UID exists in the database
+      db.ref('Attendance').once('value').then(snapshot => {
+        let uidExists = false;
+        snapshot.forEach(dateSnap => {
+          dateSnap.forEach(uidSnap => {
+            if (uidSnap.key === uid) {
+              uidExists = true;
+            }
+          });
+        });
+
+        if (!uidExists) {
+          alert("⚠️ UID not found in the database.");
+          uidField.focus();
+          return;
+        }
+
+        // Update the username if UID exists
+        db.ref('Usernames/' + uid).set(newUsername)
+          .then(() => {
+            alert("✅ Username updated successfully!");
+            uidField.value = '';
+            usernameField.value = '';
+            loadUIDs();
+          })
+          .catch(err => {
+            alert("❌ Error updating username: " + err.message);
+          });
+      });
+    }
+
+    window.onload = loadUIDs;
+  </script>
+</body>
+</html>
